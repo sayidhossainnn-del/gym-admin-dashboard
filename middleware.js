@@ -3,7 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { isValidAdminToken } from "@/lib/admin-cookie";
 
 const GATE_COOKIE = "sm_admin_gate";
-const excluded = (pathname) => pathname === "/login" || pathname === "/api/login" || pathname === "/api/attendance" || pathname.startsWith("/_next/") || pathname === "/favicon.ico" || /\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|woff2?)$/i.test(pathname);
+const excluded = (pathname) => pathname === "/login" || pathname === "/api/login" || pathname.startsWith("/_next/") || pathname === "/favicon.ico" || /\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|woff2?)$/i.test(pathname);
 
 export async function middleware(request) {
   if (excluded(request.nextUrl.pathname)) return NextResponse.next();

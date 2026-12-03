@@ -1,56 +1,76 @@
 'use client';
-import {Suspense,useEffect,useState} from 'react';
+import {Suspense,useCallback,useEffect,useState} from 'react';
+import Image from 'next/image';
 import {useSearchParams,useRouter} from 'next/navigation';
+import imageCompression from 'browser-image-compression';
 import {sb} from '@/lib/supabase';
-import {fd,ft,inr,today,fill} from '@/lib/util';
+import {fd,inr,today} from '@/lib/util';
 import {sendWA} from '@/lib/wa';
-import {Modal,Page,Status,Table,useLoad,useToast} from '@/components/ui';
+import {Avatar,Badge,Button,Input,Modal,Page,useToast,Skeleton} from '@/components/ui';
 import WAResult from '@/components/WAResult';
 
-function Add({plans,onClose,onDone}){
- const toast=useToast(),[f,setF]=useState({name:'',phone:'',email:'',plan:plans[0]?.id||'',start:today(),wa:true}),[b,setB]=useState(false);
- const set=k=>e=>setF({...f,[k]:e.target.type=='checkbox'?e.target.checked:e.target.value});
- const go=async e=>{e.preventDefault();setB(true);const {error}=await sb().rpc('admin_add_member',{p_name:f.name,p_phone:f.phone,p_email:f.email,p_plan:f.plan||null,p_start:f.start,p_wa:f.wa});setB(false);if(error)return toast(error.message);toast('Member added');onDone()};
- return <Modal title="Add new member" onClose={onClose}><form onSubmit={go} className="fg">
- <label>Name<input type="text" value={f.name} onChange={set('name')} required/></label><label>Phone (WhatsApp)<input type="text" value={f.phone} onChange={set('phone')} placeholder="+91 9xxxxxxxxx" required/></label>
- <label className="f1">Email (optional)<input type="email" value={f.email} onChange={set('email')}/></label>
- <label>Plan<select value={f.plan} onChange={set('plan')}><option value="">No plan yet</option>{plans.map(p=><option key={p.id} value={p.id}>{p.name} · {inr(p.price)} · {p.duration_days}d</option>)}</select></label><label>Start date<input type="date" value={f.start} onChange={set('start')}/></label>
- <label className="f1" style={{display:'flex',gap:8,alignItems:'center'}}><input type="checkbox" className="cb" checked={f.wa} onChange={set('wa')} style={{margin:0,display:'inline-block'}}/>Allow WhatsApp messages</label>
- <div className="acts f1"><button type="button" className="btn g" onClick={onClose}>Cancel</button><button className="btn" disabled={b}>Add member</button></div></form></Modal>;
+const PAGE_SIZE=20;
+const stateOf=m=>m.days_left!=null&&m.days_left>=0&&m.days_left<=7?'exp':m.days_left!=null&&m.days_left>7?'active':'ended';
+const initials=n=>(n||'?').trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();
+function Photo({url,name,size=48}){return <Avatar className="member-avatar" style={{width:size,height:size}}>{url?<Image src={url} alt={`${name} photo`} fill sizes={`${size}px`} unoptimized/>:<span>{initials(name)}</span>}</Avatar>}
+
+function MemberForm({member,plans,onClose,onDone}){
+ const toast=useToast(),[busy,setBusy]=useState(false),[file,setFile]=useState(null),[preview,setPreview]=useState(member?.photo_url||''),[f,setF]=useState({name:member?.name||'',phone:member?.phone||'',email:member?.email||'',plan:member?.plan_id||plans[0]?.id||'',start:today(),wa:member?.whatsapp_opt_in!==false});
+ const change=k=>e=>setF({...f,[k]:e.target.type==='checkbox'?e.target.checked:e.target.value});
+ const pick=async e=>{const selected=e.target.files?.[0];if(!selected)return;try{const compressed=await imageCompression(selected,{maxSizeMB:.35,maxWidthOrHeight:800,useWebWorker:true,fileType:'image/jpeg',initialQuality:.72});setFile(compressed);setPreview(URL.createObjectURL(compressed))}catch(err){toast.error('Could not process this photo.');}};
+ const save=async e=>{e.preventDefault();setBusy(true);let id=member?.id;
+  if(!member){const {data,error}=await sb().rpc('admin_add_member',{p_name:f.name,p_phone:f.phone,p_email:f.email,p_plan:f.plan||null,p_start:f.start,p_wa:f.wa});if(error){setBusy(false);return toast.error(error.message)}id=data;}
+  const updates={name:f.name,phone:f.phone,email:f.email||null,whatsapp_opt_in:f.wa};
+  if(member){const {error}=await sb().from('profiles').update(updates).eq('id',id);if(error){setBusy(false);return toast.error(error.message)}if(f.plan&&f.plan!==member.plan_id){const {error:planError}=await sb().rpc('admin_renew_member',{p_member:id,p_plan:f.plan,p_start:today()});if(planError){setBusy(false);return toast.error(`Details saved; plan update failed: ${planError.message}`)}}}
+  if(file){const path=`${id}/${Date.now()}.jpg`,{error:uploadError}=await sb().storage.from('member-photos').upload(path,file,{upsert:true,contentType:'image/jpeg'});if(uploadError){setBusy(false);return toast.error(`Member saved, but photo upload failed: ${uploadError.message}`)}const {data}=sb().storage.from('member-photos').getPublicUrl(path);const {error}=await sb().from('profiles').update({photo_url:data.publicUrl}).eq('id',id);if(error){setBusy(false);return toast.error(`Member saved, but photo URL could not be saved: ${error.message}`)}}
+  toast.success(member?'Member updated':'Member added');setBusy(false);onDone();
+ };
+ return <Modal title={member?'Edit member':'Add member'} onClose={onClose} wide><form onSubmit={save} className="fg member-form">
+  <div className="photo-field f1"><Photo url={preview} name={f.name} size={76}/><label className="btn g photo-picker">Choose photo<input type="file" accept="image/*" onChange={pick}/></label><small>JPEG image, compressed to about 800px.</small></div>
+  <label>Name<input type="text" value={f.name} onChange={change('name')} required autoComplete="name"/></label><label>Phone<input type="tel" value={f.phone} onChange={change('phone')} required autoComplete="tel"/></label>
+  <label>Email (optional)<input type="email" value={f.email} onChange={change('email')} autoComplete="email"/></label><label>Plan<select value={f.plan} onChange={change('plan')}><option value="">No plan yet</option>{plans.map(p=><option key={p.id} value={p.id}>{p.name} · {inr(p.price)} · {p.duration_days} days</option>)}</select></label>
+  {!member&&<label>Start date<input type="date" value={f.start} onChange={change('start')}/></label>}
+  <label className="check-field f1"><input type="checkbox" className="cb" checked={f.wa} onChange={change('wa')}/> WhatsApp opt-in</label>
+  <div className="acts f1"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button disabled={busy}>{busy?'Saving…':member?'Save changes':'Add member'}</Button></div>
+ </form></Modal>;
 }
 
-function Detail({m,plans,tpl,onClose,onDone}){
- const toast=useToast(),[f,setF]=useState({name:m.name,phone:m.phone||'',wa:m.whatsapp_opt_in,dev:m.device_user_id||''}),[plan,setPlan]=useState(m.plan_id||plans[0]?.id),[start,setStart]=useState(today()),[res,setRes]=useState(null);
- const [h]=useLoad(async()=>{const s=sb();const [a,b,c]=await Promise.all([s.from('memberships').select('*,plans(name)').eq('member_id',m.id).order('end_date',{ascending:false}),s.from('orders').select('*').eq('member_id',m.id).order('created_at',{ascending:false}).limit(10),s.from('attendance').select('checked_in_at').eq('member_id',m.id).gte('checked_in_at',new Date(Date.now()-30*864e5).toISOString()).order('checked_in_at',{ascending:false})]);return{ms:a.data||[],os:b.data||[],at:c.data||[]}},[m.id]);
- const save=async()=>{const {error}=await sb().from('profiles').update({name:f.name,phone:f.phone,whatsapp_opt_in:f.wa,device_user_id:f.dev||null}).eq('id',m.id);toast(error?error.message:'Saved');if(!error)onDone()};
- const renew=async()=>{const {error}=await sb().rpc('admin_renew_member',{p_member:m.id,p_plan:plan,p_start:start});toast(error?error.message:'Renewed');if(!error)onDone()};
- const del=async()=>{if(!confirm('Delete '+m.name+' and all their data?'))return;const {error}=await sb().rpc('admin_delete_member',{p_member:m.id});toast(error?error.message:'Deleted');if(!error)onDone()};
- const wa=async()=>{const t=tpl.find(x=>x.key==(m.state=='ended'?'renewal':m.state=='exp'?'expiring':'offer'))||tpl[0];try{setRes(await sendWA([{member_id:m.id,phone:m.phone,name:m.name,template:t.key,body:fill(t.body,m)}]))}catch(e){toast(e.message)}};
- return <Modal title={m.name} onClose={onClose} wide>
- <div className="row"><Status s={m.state}/><span className="mu">{m.plan_name||'No plan'} · {fd(m.start_date)} → {fd(m.end_date)}{m.end_date&&` · ${m.days_left<0?-m.days_left+' days overdue':m.days_left+' days left'}`}</span></div>
- <div className="fg"><label>Name<input type="text" value={f.name} onChange={e=>setF({...f,name:e.target.value})}/></label><label>Phone<input type="text" value={f.phone} onChange={e=>setF({...f,phone:e.target.value})}/></label>
- <label>Fingerprint device ID<input type="text" value={f.dev} onChange={e=>setF({...f,dev:e.target.value})} placeholder="ID on the machine"/></label><label style={{display:'flex',gap:8,alignItems:'center',marginTop:18}}><input type="checkbox" className="cb" checked={f.wa} onChange={e=>setF({...f,wa:e.target.checked})} style={{margin:0,display:'inline-block'}}/>WhatsApp opt-in</label></div>
- <div className="acts"><button className="btn s" onClick={save}>Save details</button><button className="btn g s" onClick={wa} disabled={!m.phone}>WhatsApp reminder</button></div>
- <h3 style={{margin:'18px 0 8px'}}>Renew / change plan</h3><div className="row"><select value={plan} onChange={e=>setPlan(e.target.value)}>{plans.map(p=><option key={p.id} value={p.id}>{p.name} · {inr(p.price)}</option>)}</select><input type="date" value={start} onChange={e=>setStart(e.target.value)}/><button className="btn s" onClick={renew}>Renew</button></div>
- {h&&<><h3 style={{margin:'18px 0 8px'}}>Membership history</h3>{h.ms.map(x=><div key={x.id} className="mu">{x.plans?.name} · {fd(x.start_date)} → {fd(x.end_date)}</div>)}
- <h3 style={{margin:'18px 0 8px'}}>Orders</h3>{h.os.map(o=><div key={o.id} className="mu">{fd(o.created_at)} · {o.type} · {inr(o.amount)} · {o.status}</div>)}
- <h3 style={{margin:'18px 0 8px'}}>Attendance (30 days): {h.at.length} visits</h3><div className="mu">{h.at.slice(0,8).map(a=>ft(a.checked_in_at)).join(' · ')||'No check-ins'}</div></>}
- <div className="acts"><button className="btn d s" onClick={del}>Delete member</button></div>
- {res&&<WAResult res={res} onClose={()=>setRes(null)}/>}</Modal>;
+function Detail({member,plans,onClose,onEdit,onDone}){
+ const toast=useToast(),[history,setHistory]=useState(null),[template,setTemplate]=useState(null),[result,setResult]=useState(null),[busy,setBusy]=useState(false),[plan,setPlan]=useState(member.plan_id||plans[0]?.id||''),[start,setStart]=useState(today());
+ useEffect(()=>{let live=true;(async()=>{const {data,error}=await sb().from('memberships').select('id,start_date,end_date,status,plans(name)').eq('member_id',member.id).order('end_date',{ascending:false}).limit(10);if(live){if(error)toast.error(error.message);setHistory(data||[])}const t=await sb().from('message_templates').select('key,title,body');if(live)setTemplate(t.data||[])})();return()=>{live=false}},[member.id,toast]);
+ const renew=async()=>{setBusy(true);const {error}=await sb().rpc('admin_renew_member',{p_member:member.id,p_plan:plan,p_start:start});setBusy(false);if(error)return toast.error(error.message);toast.success('Membership renewed');onDone()};
+ const markPaid=async()=>{if(stateOf(member)==='active')return;if(!plan)return toast.error('Choose a plan before marking paid.');await renew()};
+ const remove=async()=>{if(!confirm(`Delete ${member.name} and all their data?`))return;const {error}=await sb().rpc('admin_delete_member',{p_member:member.id});if(error)return toast.error(error.message);toast.success('Member deleted');onDone()};
+ const whatsapp=async()=>{if(!member.phone)return toast.error('This member has no phone number.');const t=(template||[]).find(x=>x.key==='renewal')||(template||[])[0];if(!t)return toast.error('No WhatsApp message template is configured.');try{setResult(await sendWA([{member_id:member.id,phone:member.phone,name:member.name,template:t.key,body:t.body.replace(/\{name\}/g,member.name.split(' ')[0])}]))}catch(e){toast.error(e.message)}};
+ return <Modal title="Member details" onClose={onClose} wide><div className="detail-head"><Photo url={member.photo_url} name={member.name} size={60}/><div><strong>{member.name}</strong><div className="mu">{member.phone||'No phone'} · {member.plan_name||'No plan'}</div></div><Badge variant={stateOf(member)==='active'?'paid':stateOf(member)==='exp'?'expiring':'unpaid'}>{stateOf(member)==='active'?'Paid':stateOf(member)==='exp'?'Expiring':'Unpaid'}</Badge></div>
+  <div className="member-actions"><Button onClick={markPaid} disabled={busy||stateOf(member)==='active'}>Mark as Paid</Button><a className="btn g" href={member.phone?`tel:${member.phone}`:undefined} aria-disabled={!member.phone}>Call</a><Button variant="outline" onClick={whatsapp} disabled={!member.phone}>WhatsApp</Button><Button variant="outline" onClick={onEdit}>Edit</Button></div>
+  <div className="member-dates"><span>Plan <b>{member.plan_name||'—'}</b></span><span>Expiry <b>{fd(member.end_date)}</b></span><span>Days left <b>{member.days_left==null?'—':Math.max(member.days_left,0)}</b></span></div>
+  <h3>Renew membership</h3><div className="renew-row"><select aria-label="Plan" value={plan} onChange={e=>setPlan(e.target.value)}>{plans.map(p=><option key={p.id} value={p.id}>{p.name} · {inr(p.price)}</option>)}</select><input aria-label="Start date" type="date" value={start} onChange={e=>setStart(e.target.value)}/><button className="btn" onClick={renew} disabled={busy}>{busy?'Saving…':'Renew'}</button></div>
+  <h3>Membership history</h3>{history===null?<Skeleton/>:history.length?history.map(x=><div className="history-row" key={x.id}><span>{x.plans?.name||'Plan'}</span><span>{fd(x.start_date)} – {fd(x.end_date)}</span></div>):<p className="empty-state">No membership history yet.</p>}
+  <div className="acts"><Button variant="destructive" onClick={remove}>Delete member</Button></div>{result&&<WAResult res={result} onClose={()=>setResult(null)}/>}</Modal>;
 }
 
 function Inner(){
- const sp=useSearchParams(),r=useRouter(),[q,setQ]=useState(sp.get('q')||''),[sf,setSf]=useState('all'),[add,setAdd]=useState(sp.get('add')=='1'),[sel,setSel]=useState(null);
- const [d,run]=useLoad(async()=>{const s=sb();const [m,p,t]=await Promise.all([s.from('member_overview').select('*').order('name'),s.from('plans').select('*').eq('is_active',true).order('price'),s.from('message_templates').select('*')]);return{m:m.data||[],p:p.data||[],t:t.data||[]}});
- useEffect(()=>{setQ(sp.get('q')||'');if(sp.get('add')=='1')setAdd(true)},[sp]);
- if(!d)return <p className="mu" style={{padding:30}}>Loading…</p>;
- const s=q.toLowerCase(),L=d.m.filter(m=>(sf=='all'||m.state==sf)&&((m.name||'').toLowerCase().includes(s)||(m.phone||'').includes(s)));
- const done=()=>{setAdd(false);setSel(null);r.replace('/members');run()};
- return <Page title="Members" sub={`${d.m.length} members`} right={<button className="btn" onClick={()=>setAdd(true)}>+ Add member</button>}>
- <div className="card"><div className="row"><input type="search" placeholder="Search name or phone" value={q} onChange={e=>setQ(e.target.value)}/><select value={sf} onChange={e=>setSf(e.target.value)} aria-label="Status"><option value="all">All statuses</option><option value="active">Active</option><option value="exp">Expiring</option><option value="ended">Expired</option><option value="none">No plan</option></select></div>
- <table><thead><tr>{['Member','Phone','Plan','Start','End','Days left','Status'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{L.map(m=><tr key={m.id} className="cl" onClick={()=>setSel(m)}><td>{m.name}</td><td>{m.phone}</td><td>{m.plan_name||'–'}</td><td>{fd(m.start_date)}</td><td>{fd(m.end_date)}</td><td>{m.days_left==null||m.days_left<0?'–':m.days_left}</td><td><Status s={m.state}/></td></tr>)}</tbody></table>
- {!L.length&&<p className="mu" style={{padding:12}}>No members match. Clear the search or change the status.</p>}</div>
- {add&&<Add plans={d.p} onClose={()=>{setAdd(false);r.replace('/members')}} onDone={done}/>}
- {sel&&<Detail m={sel} plans={d.p} tpl={d.t} onClose={()=>setSel(null)} onDone={done}/>}</Page>;
+ const sp=useSearchParams(),router=useRouter(),toast=useToast(),[search,setSearch]=useState(sp.get('q')||''),[filter,setFilter]=useState(sp.get('filter')||'all'),[add,setAdd]=useState(sp.get('add')==='1'),[selected,setSelected]=useState(null),[rows,setRows]=useState([]),[offset,setOffset]=useState(0),[hasMore,setHasMore]=useState(true),[loading,setLoading]=useState(true),[plans,setPlans]=useState([]);
+ const fetchRows=useCallback(async(reset=false)=>{setLoading(true);const from=reset?0:offset;let q=sb().from('member_overview').select('id,name,phone,email,photo_url,plan_id,plan_name,plan_price,start_date,end_date,days_left,state,whatsapp_opt_in,created_at').order('name').range(from,from+PAGE_SIZE-1);if(search.trim())q=q.or(`name.ilike.%${search.trim()}%,phone.ilike.%${search.trim()}%`);if(filter==='paid')q=q.gt('days_left',7);if(filter==='expiring')q=q.gte('days_left',0).lte('days_left',7);if(filter==='unpaid')q=q.or('days_left.is.null,days_left.lt.0');const {data,error}=await q;if(error){toast.error(error.message);setLoading(false);return}const next=data||[];setRows(reset?next:old=>[...old,...next]);setOffset(from+next.length);setHasMore(next.length===PAGE_SIZE);setLoading(false)},[offset,search,filter,toast]);
+ useEffect(()=>{setOffset(0);setRows([]);fetchRows(true);sb().from('plans').select('id,name,price,duration_days').eq('is_active',true).order('price').then(({data})=>setPlans(data||[]));},[search,filter]);// eslint-disable-line react-hooks/exhaustive-deps
+ useEffect(()=>{setSearch(sp.get('q')||'');setFilter(sp.get('filter')||'all');if(sp.get('add')==='1')setAdd(true)},[sp]);
+ const done=()=>{setAdd(false);setSelected(null);router.replace('/members');setOffset(0);fetchRows(true)};
+ const updatePaid=async m=>{if(stateOf(m)==='active')return;if(!m.plan_id)return toast.error('Assign a plan before marking paid.');const prev=rows;setRows(old=>old.map(x=>x.id===m.id?{...x,state:'active',days_left:30}:x));const {error}=await sb().rpc('admin_renew_member',{p_member:m.id,p_plan:m.plan_id,p_start:today()});if(error){setRows(prev);toast.error(error.message)}else{toast.success(`${m.name} marked paid`);fetchRows(true)}};
+ const filters=[['all','All'],['paid','Paid'],['unpaid','Unpaid'],['expiring','Expiring']];
+ return <Page title="Members" sub="Find, update and renew memberships" right={<button className="btn desktop-add" onClick={()=>setAdd(true)}>+ Add member</button>}>
+  <div className="member-toolbar"><label className="searchbox"><span aria-hidden="true">⌕</span><Input type="search" placeholder="Search name or phone" value={search} onChange={e=>setSearch(e.target.value)}/></label><div className="filter-chips" role="group" aria-label="Filter members">{filters.map(([key,label])=><button key={key} className={`filter-chip ${filter===key?'active':''}`} onClick={()=>setFilter(key)}>{label}</button>)}</div></div>
+  <section className="member-list" aria-label="Members">{rows.map(m=><article className="member-card" key={m.id}>
+   <button className="member-main" onClick={()=>setSelected(m)} aria-label={`View ${m.name}`}><Photo url={m.photo_url} name={m.name}/><span className="member-info"><strong>{m.name}</strong><small>{m.phone||'No phone'} · {m.plan_name||'No plan'}</small><small>Expires {fd(m.end_date)}</small></span><span className={`status-badge ${stateOf(m)==='active'?'paid':stateOf(m)==='exp'?'expiring':'unpaid'}`}>{stateOf(m)==='active'?'Paid':stateOf(m)==='exp'?'Expiring':'Unpaid'}</span></button>
+   <div className="member-row-actions"><button className="mini-action primary" onClick={()=>updatePaid(m)} disabled={stateOf(m)==='active'}>Mark as Paid</button><a className="mini-action" href={m.phone?`tel:${m.phone}`:undefined} aria-disabled={!m.phone}>Call</a><a className="mini-action" href={m.phone?`https://wa.me/${m.phone.replace(/\D/g,'')}`:undefined} target="_blank" rel="noreferrer" aria-disabled={!m.phone}>WhatsApp</a><button className="mini-action" onClick={()=>setSelected({...m,__edit:true})}>Edit</button></div>
+  </article>)}
+  {loading&&Array.from({length:3},(_,i)=><div className="member-skeleton" key={`s${i}`}><Skeleton/><Skeleton/><Skeleton/></div>)}
+  {!loading&&!rows.length&&<div className="empty-state card"><strong>No members found</strong><span>Try another search or add the first member.</span><button className="btn" onClick={()=>setAdd(true)}>+ Add member</button></div>}
+  {!loading&&hasMore&&rows.length>0&&<button className="load-more" onClick={()=>fetchRows()} disabled={loading}>Load 20 more members</button>}
+  </section>
+  {add&&<MemberForm plans={plans} onClose={()=>{setAdd(false);router.replace('/members')}} onDone={done}/>}
+  {selected&&!selected.__edit&&<Detail member={selected} plans={plans} onClose={()=>setSelected(null)} onEdit={()=>setSelected({...selected,__edit:true})} onDone={done}/>}
+  {selected?.__edit&&<MemberForm member={selected} plans={plans} onClose={()=>setSelected({...selected,__edit:false})} onDone={done}/>}
+ </Page>;
 }
-export default function Members(){return <Suspense fallback={null}><Inner/></Suspense>}
+export default function Members(){return <Suspense fallback={<div className="pgc"><Skeleton/><Skeleton/></div>}><Inner/></Suspense>}

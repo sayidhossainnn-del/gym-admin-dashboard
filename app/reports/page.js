@@ -10,7 +10,6 @@ export default function Reports(){
  const R=[['Members',()=>ex('members',s.from('member_overview').select('name,phone,email,plan_name,start_date,end_date,days_left,state'))],
  ['Defaulters (5+ days)',()=>ex('defaulters',s.from('member_overview').select('name,phone,plan_name,end_date,days_left,plan_price').lt('days_left',-4))],
  ['Orders',()=>ex('orders',s.from('orders').select('created_at,type,amount,status,profiles(name)'),o=>({date:o.created_at,member:o.profiles?.name,type:o.type,amount:o.amount,status:o.status}))],
- ['Attendance',()=>ex('attendance',s.from('attendance').select('checked_in_at,source,profiles(name)').order('checked_in_at',{ascending:false}),a=>({time:a.checked_in_at,member:a.profiles?.name,source:a.source}))],
  ['Trial bookings',()=>ex('trials',s.from('trial_bookings').select('*'))],
  ['WhatsApp log',()=>ex('whatsapp-log',s.from('message_log').select('created_at,phone,template,status'))]];
  return <Page title="Reports" sub="Export CSV for Excel / Google Sheets">

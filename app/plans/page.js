@@ -5,7 +5,7 @@ import {sb} from '@/lib/supabase';
 import {inr} from '@/lib/util';
 import {Button,Modal,Page,Skeleton,useLoad,useToast} from '@/components/ui';
 
-const ORDER_KEY='smfitness-plan-order';
+const ORDER_KEY='smfitness-plan-sequence';
 function Form({plan,onClose,onDone}){
  const toast=useToast(),[busy,setBusy]=useState(false),[form,setForm]=useState({...plan,featuresText:Array.isArray(plan.features)?plan.features.join('\n'):''});
  const set=key=>e=>setForm(old=>({...old,[key]:e.target.type==='checkbox'?e.target.checked:e.target.value}));
@@ -22,9 +22,9 @@ export default function Plans(){
  const revenue=plan=>loaded.payments.filter(p=>p.plan_id===plan.id).reduce((sum,p)=>sum+Number(p.amount||0),0);
  const popularId=plans.slice().sort((a,b)=>current(b)-current(a))[0]?.id;
  const toggle=async p=>{const {error}=await sb().from('plans').update({is_active:!p.is_active}).eq('id',p.id);if(error)return toast.error(error.message);toast.success(p.is_active?'Plan archived':'Plan restored');refresh()};
- const move=(index,delta)=>{const next=plans.map(p=>p.id),to=index+delta;if(to<0||to>=next.length)return;[next[index],next[to]]=[next[to],next[index]];setSortIds(next);try{localStorage.setItem(ORDER_KEY,JSON.stringify(next));toast.success('Plan order saved on this device')}catch{toast.error('Could not save order on this device')}};
+ const move=(index,delta)=>{const next=plans.map(p=>p.id),to=index+delta;if(to<0||to>=next.length)return;[next[index],next[to]]=[next[to],next[index]];setSortIds(next);try{localStorage.setItem(ORDER_KEY,JSON.stringify(next));toast.success('Plan sequence saved on this device')}catch{toast.error('Could not save plan sequence on this device')}};
  return <Page title="Plans" sub="Manage membership options" right={<Button onClick={()=>setEditing({name:'',price:'',duration_days:30,features:[],is_active:true})}>+ Add plan</Button>}>
-  <div className="plan-note">Drag-free ordering is saved on this phone. Use the up/down controls on each plan.</div>
+  <div className="plan-note">Display sequence is saved on this phone. Use the up/down controls on each plan.</div>
   {!plans.length?<div className="empty-state card"><strong>No plans yet</strong><span>Add your first membership plan.</span><Button onClick={()=>setEditing({name:'',price:'',duration_days:30,features:[],is_active:true})}>Add plan</Button></div>:<div className="plan-grid">{plans.map((p,i)=><motion.article className={`card plan-card ${!p.is_active?'archived':''}`} key={p.id} initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} transition={{delay:i*.04}} whileHover={{y:-3}}><div className="plan-card-top"><span className={`plan-status ${p.is_active?'live':''}`}>{p.is_active?'Active':'Archived'}</span>{p.id===popularId&&current(p)>0&&<span className="popular-plan">Most popular</span>}</div><h2>{p.name}</h2><div className="plan-price">{inr(p.price)}<small> / {p.duration_days} days</small></div><div className="plan-stats"><div><strong>{current(p)}</strong><span>Active members</span></div><div><strong>{inr(revenue(p))}</strong><span>Membership revenue</span></div></div><div className="plan-features"><b>Included</b>{(Array.isArray(p.features)?p.features:[]).length?<ul>{p.features.map((feature,j)=><li key={`${p.id}-${j}`}><span aria-hidden>✓</span>{feature}</li>)}</ul>:<p className="mu">No features listed yet.</p>}</div><div className="plan-actions"><Button variant="outline" onClick={()=>setEditing(p)}>Edit plan</Button><Button variant="outline" onClick={()=>toggle(p)}>{p.is_active?'Archive':'Restore'}</Button><div className="reorder-actions"><button className="reorder-btn" aria-label={`Move ${p.name} up`} disabled={i===0} onClick={()=>move(i,-1)}>↑</button><button className="reorder-btn" aria-label={`Move ${p.name} down`} disabled={i===plans.length-1} onClick={()=>move(i,1)}>↓</button></div></div></motion.article>)}</div>}
   {editing&&<Form plan={editing} onClose={()=>setEditing(null)} onDone={()=>{setEditing(null);refresh()}}/>}
  </Page>;

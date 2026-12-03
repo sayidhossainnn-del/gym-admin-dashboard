@@ -14,8 +14,8 @@ const stateOf=m=>m.days_left!=null&&m.days_left>=0&&m.days_left<=7?'exp':m.days_
 const initials=n=>(n||'?').trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();
 function Photo({url,name,size=48}){return <Avatar className="member-avatar" style={{width:size,height:size}}>{url?<Image src={url} alt={`${name} photo`} fill sizes={`${size}px`} unoptimized/>:<span>{initials(name)}</span>}</Avatar>}
 
-function MemberForm({member,plans,onClose,onDone}){
- const toast=useToast(),[busy,setBusy]=useState(false),[file,setFile]=useState(null),[preview,setPreview]=useState(member?.photo_url||''),[f,setF]=useState({name:member?.name||'',phone:member?.phone||'',email:member?.email||'',plan:member?.plan_id||plans[0]?.id||'',start:today(),wa:member?.whatsapp_opt_in!==false});
+function MemberForm({member,plans,onClose,onDone,initial={}}){
+ const toast=useToast(),[busy,setBusy]=useState(false),[file,setFile]=useState(null),[preview,setPreview]=useState(member?.photo_url||''),[f,setF]=useState({name:member?.name||initial.name||'',phone:member?.phone||initial.phone||'',email:member?.email||'',plan:member?.plan_id||plans[0]?.id||'',start:today(),wa:member?.whatsapp_opt_in!==false});
  const change=k=>e=>setF({...f,[k]:e.target.type==='checkbox'?e.target.checked:e.target.value});
  const pick=async e=>{const selected=e.target.files?.[0];if(!selected)return;try{const compressed=await imageCompression(selected,{maxSizeMB:.35,maxWidthOrHeight:800,useWebWorker:true,fileType:'image/jpeg',initialQuality:.72});setFile(compressed);setPreview(URL.createObjectURL(compressed))}catch(err){toast.error('Could not process this photo.');}};
  const save=async e=>{e.preventDefault();setBusy(true);let id=member?.id;
@@ -68,7 +68,7 @@ function Inner(){
   {!loading&&!rows.length&&<div className="empty-state card"><strong>No members found</strong><span>Try another search or add the first member.</span><button className="btn" onClick={()=>setAdd(true)}>+ Add member</button></div>}
   {!loading&&hasMore&&rows.length>0&&<button className="load-more" onClick={()=>fetchRows()} disabled={loading}>Load 20 more members</button>}
   </section>
-  {add&&<MemberForm plans={plans} onClose={()=>{setAdd(false);router.replace('/members')}} onDone={done}/>}
+  {add&&<MemberForm plans={plans} initial={{name:sp.get('name')||'',phone:sp.get('phone')||''}} onClose={()=>{setAdd(false);router.replace('/members')}} onDone={done}/>}
   {selected&&!selected.__edit&&<Detail member={selected} plans={plans} onClose={()=>setSelected(null)} onEdit={()=>setSelected({...selected,__edit:true})} onDone={done}/>}
   {selected?.__edit&&<MemberForm member={selected} plans={plans} onClose={()=>setSelected({...selected,__edit:false})} onDone={done}/>}
  </Page>;

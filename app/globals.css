@@ -4,7 +4,7 @@
 :root[data-theme="dark"]{--bg:#0f1311;--card:#192019;--ink:#eef2ee;--mut:#8f9a92;--line:#27302a;--inner:#202820;--act:#eef2ee;--actt:#101410;--chip:#173a28;--redc:#3a1c1e}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;letter-spacing:-.005em}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,Segoe UI,Arial,sans-serif;letter-spacing:-.005em}
 button,input,select{font:inherit;color:inherit}
 .wrap{max-width:1240px;margin:0 auto;padding:22px 24px 44px}
 .top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}

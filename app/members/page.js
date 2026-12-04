@@ -1,5 +1,5 @@
 'use client';
-import {Suspense,useCallback,useEffect,useState} from 'react';
+import {Suspense,useCallback,useEffect,useMemo,useState} from 'react';
 import Image from 'next/image';
 import {useSearchParams,useRouter} from 'next/navigation';
 import imageCompression from 'browser-image-compression';

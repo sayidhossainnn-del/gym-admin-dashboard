@@ -13,7 +13,7 @@ const Spark=({values=[],color='#16854e',id='sp'})=>{const a=Math.min(...values,0
 function Counter({value=0,currency=false}){const [n,setN]=useState(0);useEffect(()=>{let id,from=performance.now();const frame=now=>{const t=Math.min((now-from)/650,1),e=1-Math.pow(1-t,3);setN(Math.round(value*e));if(t<1)id=requestAnimationFrame(frame)};id=requestAnimationFrame(frame);return()=>cancelAnimationFrame(id)},[value]);return <>{currency?inr(n):n.toLocaleString('en-IN')}</>}
 const pct=(a,b)=>b?Math.round((a-b)/b*100):null;
 function Trend({value}){return value==null?null:<span className={`ch ${value<0?'d':''}`}>{value>=0?'↑':'↓'} {Math.abs(value)}%</span>}
-function Kpi({tone,title,icon,value,change,caption,series,color,id,currency=false}){return <motion.div className={`card kp ${tone}`} whileHover={{y:-3}} whileTap={{scale:.985}}><div className="kh"><span className="ic"><Ico k={icon}/></span>{title}</div><div className="kv"><Counter value={value} currency={currency}/></div><div className="cp"><Trend value={change}/>{caption}</div><Spark values={series} color={color} id={id}/></motion.div>}
+function Kpi({tone,title,icon,value,change,caption,series,color,id,currency=false}){return <motion.div className={`card kp ${tone}`} whileHover={{y:-3}} whileTap={{scale:.985}}><div className="kh"><span className="ic"><Ico k={icon}/></span>{title}</div><div className="kv"><Counter value={value} currency={currency}/></div><div className="cp"><Trend value={change}/><span className="kpi-caption">{caption}</span></div><Spark values={series} color={color} id={id}/></motion.div>}
 const timeLabel=d=>new Date(d).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'2-digit'});
 const amountOf=x=>Number(x.amount||0);
 

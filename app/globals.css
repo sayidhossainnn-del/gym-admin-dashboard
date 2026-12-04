@@ -230,3 +230,17 @@ body{padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(max-width:1100px){.trial-kanban{grid-template-columns:repeat(3,minmax(0,1fr))}.trial-column:nth-child(n+4){display:none}}
 @media(max-width:960px){.trial-kanban{display:none}.trial-mobile-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
 @media(max-width:760px){.trial-stats{gap:7px}.trial-stats>div{padding:11px 9px;border-radius:15px}.trial-stats span{font-size:10px}.trial-stats strong{font-size:22px}.trial-toolbar{align-items:stretch;flex-direction:column}.trial-toolbar .searchbox{min-width:0}.trial-toolbar>.btn{width:100%}.trial-mobile-list{grid-template-columns:1fr}.trial-card{padding:14px}.trial-card-heading>div b{font-size:14px}.trial-card-heading>div small{font-size:12px}.trial-stage{font-size:10px}.trial-date-row{grid-template-columns:1fr 1fr 1fr}.trial-date-row span:last-child{grid-column:auto}.trial-date-row span{font-size:11px}.trial-date-row b{font-size:12px}.trial-note p{font-size:12px}.trial-actions{grid-template-columns:repeat(4,minmax(0,1fr))}.trial-actions .mini-action{font-size:10px;padding:0 3px}.trial-stage-select{display:grid;grid-template-columns:auto 1fr;align-items:center;font-size:11px}.trial-stage-select select{min-height:44px}}
+
+/* Keep KPI copy inside its own lane beside the sparkline. */
+.home-grid .kp .cp{position:relative;z-index:1;display:flex;align-items:center;flex-wrap:wrap;gap:5px;max-width:51%;line-height:1.25}
+.home-grid .kp .kpi-caption{min-width:0;flex:1 1 72px;overflow-wrap:anywhere}
+.home-grid .kp .sp{width:38%;height:52px;right:14px;bottom:14px}
+@media(max-width:390px){.home-grid .kp .cp{max-width:51%}.home-grid .kp .sp{width:38%}}
+
+/* Report export controls should size to their labels, not stretch into pills. */
+.report-actions{width:auto;flex:0 0 auto;flex-wrap:nowrap;gap:8px}
+.report-actions>.btn{display:inline-flex;flex:0 0 auto;width:auto;height:44px;min-height:44px;padding:0 16px;align-items:center;justify-content:center;border-radius:14px;line-height:1;white-space:nowrap;font-size:13px}
+@media(max-width:760px){.report-actions{width:100%}.report-actions>.btn{flex:1 1 0}}
+.trial-conversion-context{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--inner);color:var(--mut);font-size:12px}
+.trial-conversion-context strong{color:var(--ink);font-size:13px}
+.trial-conversion-context p{margin:3px 0 0;overflow-wrap:anywhere}

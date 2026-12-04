@@ -28,7 +28,7 @@ begin
   set plan_id = p_plan, start_date = p_start, end_date = v_end, status = 'active'
   where id = (
     select id from public.memberships where member_id = v_partner
-    order by end_date desc, created_at desc limit 1
+    order by end_date desc limit 1
   );
   if not found then
     insert into public.memberships(member_id, plan_id, start_date, end_date, status)
@@ -38,3 +38,4 @@ end;
 $function$;
 
 grant execute on function public.admin_renew_couple(uuid, uuid, date) to authenticated;
+

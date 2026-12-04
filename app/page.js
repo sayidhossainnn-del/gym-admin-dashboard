@@ -18,11 +18,11 @@ const timeLabel=d=>new Date(d).toLocaleDateString('en-IN',{day:'numeric',month:'
 const amountOf=x=>Number(x.amount||0);
 
 export default function Overview(){
- const toast=useToast(),[data,setData]=useState(null),[paymentSearch,setPaymentSearch]=useState(''),[paymentStatus,setPaymentStatus]=useState('all');
+ const toast=useToast(),[data,setData]=useState(null),[paymentSearch,setPaymentSearch]=useState(''),[paymentStatus,setPaymentStatus]=useState('all'),[paymentMethod,setPaymentMethod]=useState('all');
  useEffect(()=>{let mounted=true;(async()=>{const s=sb(),start=new Date();start.setMonth(start.getMonth()-11);start.setDate(1);
   const [members,payments,memberships]=await Promise.all([
    s.from('member_overview').select('id,name,phone,photo_url,plan_name,plan_price,state,days_left,created_at'),
-   s.from('orders').select('id,member_id,plan_id,amount,status,created_at,profiles(name,photo_url),plans(name)').eq('type','membership').order('created_at',{ascending:false}).limit(500),
+   s.from('orders').select('id,member_id,plan_id,amount,status,created_at,payment_method,profiles(name,photo_url),plans(name)').eq('type','membership').order('created_at',{ascending:false}).limit(500),
    s.from('memberships').select('member_id,start_date,end_date')
   ]);
   if(!mounted)return;if(members.error||payments.error||memberships.error){toast.error((members.error||payments.error||memberships.error).message);setData({members:[],payments:[],memberships:[]});return}
@@ -34,7 +34,7 @@ export default function Overview(){
   return {months,revenues,daily,overdue,unpaid,expiring,active,newThisMonth,due,renewalDue,change:pct(currentRevenue,priorRevenue),daySeries,currentRevenue,payments:data.payments};},[data]);
  if(!data||!derived)return <Page title="Welcome to SM Fitness" sub="Your members at a glance"><div className="home-grid">{Array.from({length:4},(_,i)=><div className="card home-skeleton" key={i}><Skeleton/><Skeleton/><Skeleton/></div>)}</div><div className="card home-skeleton"><Skeleton/><Skeleton/><Skeleton/></div></Page>;
  const {months,revenues,daily,overdue,unpaid,expiring,active,newThisMonth,due,renewalDue,change,daySeries,currentRevenue,payments}=derived;
- const maxValue=Math.max(...revenues,1),labels=months.map(d=>d.toLocaleDateString('en-IN',{month:'short'})),recent=payments.filter(p=>(paymentStatus==='all'||p.status===paymentStatus)&&`${p.profiles?.name||''} ${p.plans?.name||''}`.toLowerCase().includes(paymentSearch.toLowerCase())).slice(0,8),colors=['#c9825b','#5b7fa6','#4f9a7a','#a66fa6'];
+ const maxValue=Math.max(...revenues,1),labels=months.map(d=>d.toLocaleDateString('en-IN',{month:'short'})),recent=payments.filter(p=>(paymentStatus==='all'||p.status===paymentStatus)&&(paymentMethod==='all'||(p.payment_method||'Other')===paymentMethod)&&`${p.profiles?.name||''} ${p.plans?.name||''}`.toLowerCase().includes(paymentSearch.toLowerCase())).slice(0,8),colors=['#c9825b','#5b7fa6','#4f9a7a','#a66fa6'];
  const links=[['paid','Paid members',active.length,'#1fa463'],['unpaid','Unpaid members',unpaid.length,'#e5484d'],['expiring','Expiring in 7 days',expiring.length,'#c48612']];
  return <Page title="Welcome to SM Fitness" sub="Your members at a glance">
   <div className="home-grid"><Kpi tone="k1" title="Revenue" icon="wal" value={currentRevenue} currency change={change} caption="This month vs last month" series={daily} color="#1fa463" id="home-revenue"/>

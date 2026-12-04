@@ -7,7 +7,6 @@ const excluded = (pathname) => pathname === "/login" || pathname === "/api/login
 
 export async function middleware(request) {
   if (excluded(request.nextUrl.pathname)) return NextResponse.next();
-  if (process.env.ADMIN_LOGIN_BYPASS === "true") return NextResponse.next();
   const secret = process.env.ADMIN_COOKIE_SECRET;
   const gate = request.cookies.get(GATE_COOKIE)?.value;
   if (!(await isValidAdminToken(gate, secret))) return NextResponse.redirect(new URL("/login", request.url));

@@ -42,8 +42,8 @@ export async function POST(request) {
     await delay(350);
     const windowStart = state?.windowStart && now - state.windowStart < 60_000 ? state.windowStart : now;
     const failures = (windowStart === state?.windowStart ? state.failures : 0) + 1;
-    attempts.set(ip, { windowStart, failures, lockedUntil: failures >= 5 ? now + 15 * 60_000 : 0 });
-    return NextResponse.json({ error: "Incorrect password." }, { status: 401 });
+    attempts.set(ip, { windowStart, failures, lockedUntil: failures >= 5 ? now + 60_000 : 0 });
+    return NextResponse.json({ error: "Incorrect username or password" }, { status: 401 });
   }
   attempts.delete(ip);
 

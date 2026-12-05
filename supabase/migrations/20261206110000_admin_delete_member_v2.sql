@@ -18,8 +18,6 @@ BEGIN
   END IF;
   v_targets := CASE WHEN p_delete_both AND v_partner IS NOT NULL THEN ARRAY[p_member,v_partner] ELSE ARRAY[p_member] END;
 
-  -- Storage's object delete trigger queues physical object cleanup; scope strictly to these member prefixes.
-  DELETE FROM storage.objects WHERE bucket_id='member-photos' AND (storage.foldername(name))[1] = ANY(SELECT unnest(v_targets)::text);
   IF v_couple IS NOT NULL AND v_partner IS NOT NULL AND NOT p_delete_both THEN
     UPDATE public.monthly_payments SET couple_id=NULL, member_id=v_partner WHERE couple_id=v_couple;
     DELETE FROM public.monthly_payments WHERE member_id=p_member;
